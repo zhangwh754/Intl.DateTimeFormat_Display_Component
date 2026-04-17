@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Intl.DateTimeFormat Performance Test</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: system-ui;
+        padding: 20px;
+        background: #1a1a2e;
+        color: #eee;
+      }
+      h1 {
+        margin-bottom: 20px;
+      }
+      .controls {
+        margin-bottom: 20px;
+        padding: 15px;
+        background: #16213e;
+        border-radius: 8px;
+      }
+      .controls span {
+        margin-right: 20px;
+      }
+      .list {
+        height: 70vh;
+        overflow-y: auto;
+        border: 1px solid #333;
+        border-radius: 8px;
+      }
+      .item {
+        padding: 8px 12px;
+        border-bottom: 1px solid #2a2a4a;
+        display: flex;
+        justify-content: space-between;
+        font-size: 13px;
+      }
+      .item:nth-child(even) {
+        background: #16213e;
+      }
+      .item:hover {
+        background: #1f4068;
+      }
+      .time {
+        color: #e94560;
+        font-family: monospace;
+      }
+      .render-info {
+        margin-top: 15px;
+        color: #888;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <h1>Intl.DateTimeFormat Performance Test (10,000 items)</h1>
+
+      <div class="controls">
+        <span>Locale:</span>
+        <select v-model="locale">
+          <option value="en-US">en-US</option>
+          <option value="zh-CN">zh-CN</option>
+          <option value="ja-JP">ja-JP</option>
+          <option value="de-DE">de-DE</option>
+        </select>
+
+        <span>Format:</span>
+        <select v-model="formatType">
+          <option value="short">Short</option>
+          <option value="long">Long</option>
+          <option value="full">Full</option>
+        </select>
+
+        <span>Re-render count: {{ renderCount }}</span>
+        <button @click="forceRerender">Force Re-render</button>
+      </div>
+
+      <div class="list">
+        <div class="item" v-for="(item, index) in items" :key="index">
+          <span>#{{ index + 1 }}</span>
+          <span class="time">{{ formatDate(item) }}</span>
+        </div>
+      </div>
+
+      <div class="render-info">
+        Start time: {{ startTime }} | Items: {{ items.length }}
+      </div>
+    </div>
+
+    <script>
+      const { createApp, ref, computed } = Vue;
+
+      createApp({
+        setup() {
+          const locale = ref("en-US");
+          const formatType = ref("short");
+          const renderCount = ref(0);
+          const startTime = ref(new Date().toLocaleTimeString());
+
+          const items = ref([]);
+          for (let i = 0; i < 10000; i++) {
+            items.value.push(new Date(Date.now() + i * 60000));
+          }
+
+          const formatOptions = {
+            short: { dateStyle: "short", timeStyle: "short" },
+            long: { dateStyle: "long", timeStyle: "long" },
+            full: { dateStyle: "full", timeStyle: "full" },
+          };
+
+          let formatterCache = new Map();
+
+          const getFormatter = (loc, type) => {
+            const key = `${loc}-${type}`;
+            if (!formatterCache.has(key)) {
+              formatterCache.set(
+                key,
+                new Intl.DateTimeFormat(loc, formatOptions[type]),
+              );
+            }
+            return formatterCache.get(key);
+          };
+
+          const formatDate = (date) => {
+            return getFormatter(locale.value, formatType.value).format(date);
+          };
+
+          const forceRerender = () => {
+            renderCount.value++;
+            formatterCache.clear();
+            items.value = [];
+            for (let i = 0; i < 10000; i++) {
+              items.value.push(new Date(Date.now() + i * 60000));
+            }
+          };
+
+          return {
+            locale,
+            formatType,
+            items,
+            formatDate,
+            renderCount,
+            startTime,
+            forceRerender,
+          };
+        },
+      }).mount("#app");
+    </script>
+  </body>
+</html>
